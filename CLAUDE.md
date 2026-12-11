@@ -50,7 +50,7 @@ No hay script `test` ni CI: antes de dar algo por terminado corre los comandos d
 
 - CI: ninguno.
 - Protección de `main`: por confirmar.
-- Permisos del repo (`.claude/settings.json`): bloquean push a `main`, force-push, `--no-verify`, `--admin` y la lectura de `.env` y `.env.*` (salvo `.env.example`); piden confirmación para `gh pr merge`. Comparan el texto del comando, así que no frenan variantes como `git -C . push`.
+- Permisos del repo (`.claude/settings.json`): bloquean push a `main`, force-push (`--force`, `-f`, `+rama`), `--no-verify` y `git commit -n`, `--admin` y la lectura de `.env` y `.env.*` (salvo `.env.example`); piden confirmación para `gh pr merge`. Comparan el texto del comando, así que no frenan variantes como `git -C . push` ni un `git push` sin argumentos desde `main`.
 - Hooks de git: ninguno.
 - Solo texto (depende del agente): todo lo demás, incluidas las reglas comunes de abajo.
 
