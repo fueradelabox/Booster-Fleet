@@ -17,6 +17,7 @@ import {
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { normalizeTeltonikaPayload } from './src/utils/logisticsEngine.ts';
 import type { TeltonikaPacket } from './src/types/logistics.ts';
+import { verifyTeltonikaWebhook } from './src/utils/webhookAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -115,13 +116,21 @@ async function startServer() {
 
   // Real Teltonika AVL / HTTP Gateway Telemetry Ingestion Endpoint
   app.post('/api/telemetry/teltonika', (req: Request, res: Response) => {
-    const expectedSecret = process.env.TELTONIKA_WEBHOOK_SECRET;
-    if (expectedSecret) {
-      const providedSecret = req.header('x-teltonika-secret');
-      if (providedSecret !== expectedSecret) {
-        res.status(401).json({ error: 'Token Teltonika inválido o ausente.' });
-        return;
-      }
+    const webhookAuth = verifyTeltonikaWebhook({
+      expected: process.env.TELTONIKA_WEBHOOK_SECRET,
+      provided: req.header('x-teltonika-secret'),
+      allowUnsigned: process.env.TELTONIKA_WEBHOOK_ALLOW_UNSIGNED,
+    });
+    if (webhookAuth === 'sin-configurar') {
+      res.status(503).json({
+        error:
+          'Webhook Teltonika sin configurar: define TELTONIKA_WEBHOOK_SECRET (o TELTONIKA_WEBHOOK_ALLOW_UNSIGNED=true solo para la demo local).',
+      });
+      return;
+    }
+    if (webhookAuth === 'invalido') {
+      res.status(401).json({ error: 'Token Teltonika inválido o ausente.' });
+      return;
     }
 
     const parsed = normalizeTeltonikaPayload(
