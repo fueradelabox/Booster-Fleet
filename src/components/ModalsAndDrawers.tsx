@@ -20,6 +20,7 @@ import {
   calculateSpotFreightPrice,
 } from '../utils/logisticsEngine';
 import { PlaceAutocompleteInput } from './PlaceAutocompleteInput';
+import { authorizedFetch } from '../services/apiClient';
 
 function haversineKm(a: LatLngLiteral, b: LatLngLiteral): number {
   const R = 6371;
@@ -525,7 +526,7 @@ export const SupportDrawer: React.FC<SupportDrawerProps> = ({
 
     let aiSummary: string | undefined;
     try {
-      const res = await fetch('/api/ai/support', {
+      const res = await authorizedFetch('/api/ai/support', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subject, category, details }),

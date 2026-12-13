@@ -3,6 +3,7 @@ import { APIProvider } from '@vis.gl/react-google-maps';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import type { User } from 'firebase/auth';
 import { auth, googleProvider } from './firebase';
+import { authorizedFetch } from './services/apiClient';
 import { REFORESTATION_PROJECTS } from './data/seedData';
 import type {
   BlockchainCertificate,
@@ -675,7 +676,7 @@ function TerraCargaApp() {
 
       try {
         const [retireRes, anchorRes] = await Promise.all([
-          fetch('/api/carbon/retire', {
+          authorizedFetch('/api/carbon/retire', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -686,7 +687,7 @@ function TerraCargaApp() {
               shipmentCode: target.code,
             }),
           }),
-          fetch('/api/blockchain/anchor', {
+          authorizedFetch('/api/blockchain/anchor', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

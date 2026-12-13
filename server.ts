@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -18,11 +19,30 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { normalizeTeltonikaPayload } from './src/utils/logisticsEngine.ts';
 import type { TeltonikaPacket } from './src/types/logistics.ts';
 import { verifyTeltonikaWebhook } from './src/utils/webhookAuth.ts';
+import {
+  createJwkCache,
+  fetchGoogleSecuretokenKeys,
+  verifyFirebaseIdToken,
+} from './src/utils/firebaseIdToken.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT || 3000);
+
+// Proyecto de Firebase cuyos ID tokens se aceptan. FIREBASE_PROJECT_ID manda;
+// si no está, se lee de firebase-applet-config.json. Sin proyecto no arranca.
+function readFirebaseProjectId(): string {
+  const fromEnv = process.env.FIREBASE_PROJECT_ID?.trim();
+  if (fromEnv) return fromEnv;
+  const config = JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'firebase-applet-config.json'), 'utf8')
+  ) as { projectId?: unknown };
+  if (typeof config.projectId !== 'string' || !config.projectId) {
+    throw new Error('Falta FIREBASE_PROJECT_ID y firebase-applet-config.json no trae projectId.');
+  }
+  return config.projectId;
+}
 
 // Persistent runtime attestation signer for ECDSA verification when live RPC/private key aren't set
 const runtimeAttestationKey = (
@@ -73,6 +93,29 @@ function hasLiveEvmConfig(): boolean {
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
+
+  const firebaseProjectId = readFirebaseProjectId();
+  const firebaseKeys = createJwkCache({ fetchKeys: fetchGoogleSecuretokenKeys });
+
+  // Exige un usuario con sesión de Firebase en las rutas que gastan claves del
+  // servidor (Gemini, Maps) o dinero (registros de carbono, blockchain).
+  const requireFirebaseUser = async (req: Request, res: Response, next: NextFunction) => {
+    const match = /^Bearer\s+(\S+)$/.exec(req.header('authorization') ?? '');
+    if (!match) {
+      res.status(401).json({ error: 'Inicia sesión para usar esta función.' });
+      return;
+    }
+    const result = await verifyFirebaseIdToken(match[1], {
+      projectId: firebaseProjectId,
+      getKeys: firebaseKeys.getKeys,
+    });
+    if (!result.ok) {
+      res.status(401).json({ error: 'Sesión inválida o vencida. Vuelve a iniciar sesión.' });
+      return;
+    }
+    res.locals.uid = result.uid;
+    next();
+  };
 
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws/telemetry' });
@@ -158,7 +201,7 @@ async function startServer() {
   });
 
   // Capa B: Real Carbon Credit Retirement Integration (Patch.io / CNaught / Pending Registry Settlement)
-  app.post('/api/carbon/retire', async (req: Request, res: Response) => {
+  app.post('/api/carbon/retire', requireFirebaseUser, async (req: Request, res: Response) => {
     const {
       co2Kg,
       projectId,
@@ -294,7 +337,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/blockchain/anchor', async (req: Request, res: Response) => {
+  app.post('/api/blockchain/anchor', requireFirebaseUser, async (req: Request, res: Response) => {
     const {
       shipmentId,
       shipmentCode,
@@ -444,7 +487,7 @@ async function startServer() {
   });
 
   // Server-side proxy for Google Maps Routes API (eco-friendly routing + fuel consumption + tolls)
-  app.post('/api/routes/eco', async (req: Request, res: Response) => {
+  app.post('/api/routes/eco', requireFirebaseUser, async (req: Request, res: Response) => {
     const apiKey = getMapsApiKey();
     if (!apiKey) {
       res.status(400).json({
@@ -529,7 +572,7 @@ async function startServer() {
   });
 
   // High-Thinking ML Logistics Optimization & Predictive ETA via gemini-4-carbon
-  app.post('/api/ai/route-intelligence', async (req: Request, res: Response) => {
+  app.post('/api/ai/route-intelligence', requireFirebaseUser, async (req: Request, res: Response) => {
     try {
       const ai = getAiClient();
       const {
@@ -590,7 +633,7 @@ Entrega un informe conciso y accionable estructurado con:
   });
 
   // Google Maps Grounding via gemini-4-hydrogen with googleMaps tool
-  app.post('/api/ai/maps-grounding', async (req: Request, res: Response) => {
+  app.post('/api/ai/maps-grounding', requireFirebaseUser, async (req: Request, res: Response) => {
     try {
       const ai = getAiClient();
       const { query, latitude, longitude } = req.body as {
@@ -650,7 +693,7 @@ Entrega un informe conciso y accionable estructurado con:
   });
 
   // 24/7 Support & Teltonika Diagnostics Assistant
-  app.post('/api/ai/support', async (req: Request, res: Response) => {
+  app.post('/api/ai/support', requireFirebaseUser, async (req: Request, res: Response) => {
     try {
       const ai = getAiClient();
       const { subject, category, details } = req.body as {

@@ -34,6 +34,7 @@ import {
   computePredictiveEta,
   evaluateMaintenanceStatus,
 } from '../utils/logisticsEngine';
+import { authorizedFetch } from '../services/apiClient';
 
 interface FreightMapWorkspaceProps {
   shipments: Shipment[];
@@ -348,7 +349,7 @@ export const FreightMapWorkspace: React.FC<FreightMapWorkspaceProps> = ({
           HYBRID: 'HYBRID',
           ELECTRIC: 'ELECTRIC',
         };
-        const res = await fetch('/api/routes/eco', {
+        const res = await authorizedFetch('/api/routes/eco', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -405,7 +406,7 @@ export const FreightMapWorkspace: React.FC<FreightMapWorkspaceProps> = ({
     setAiLoading(true);
     setAiError(null);
     try {
-      const res = await fetch('/api/ai/route-intelligence', {
+      const res = await authorizedFetch('/api/ai/route-intelligence', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -447,7 +448,7 @@ export const FreightMapWorkspace: React.FC<FreightMapWorkspaceProps> = ({
 
     const anchor = assignedVehicle?.currentPosition ?? selectedShipment?.originCoords;
     try {
-      const res = await fetch('/api/ai/maps-grounding', {
+      const res = await authorizedFetch('/api/ai/maps-grounding', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
